@@ -56,7 +56,7 @@ http_return :: (job: Fetch_Job) -> int, bool {
     }
 
     defer free(text);
-    //print("Fetched % (% bytes)\n", job.url, text.count);
+
     return status, true;
 }
 
@@ -67,7 +67,9 @@ fetch :: (job: Fetch_Job) {
     job.result.* = found;
 
     if !found && status == job.m_code {
-        //print("Site returned not-found code %: %\n", status, job.url);
+        if job.errorlogging {
+        fprintf(stderr, "Site returned not-found code %: %\n", status, job.url);
+        }
     }
 }
 

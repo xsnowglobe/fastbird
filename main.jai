@@ -4,6 +4,7 @@
 
 #load "lookup.jai";
 #load "json/sites.jai";
+#load "json/email.jai";
 
 
 
@@ -47,6 +48,12 @@ main :: () {
             // Skip the email value; it is not another flag.
 
             i += 1; 
+
+            // Enables console error logging for HTTP requests. Useful for debugging.
+
+
+        } else if arg == "--errorlogs" {
+            errorlogging = true;
         } else {
             fprintf(stderr, "Unknown argument: %\n", arg);
             return;
@@ -57,8 +64,16 @@ main :: () {
 
     if email != "" {
         print("Email search requested for: %\n", email);
-        //lookup.email(email);
+        for * site : EMAIL_SITES {
+            if lookup.email(email, site.uri_check, site.e_code, site.m_code, errorlogging){
+                fulladdress := replace(site.uri_check, "{account}", email);
+                defer free(fulladdress);
+                print("Found email for % on site: % | %\n", email, site.name, fulladdress);
+            }
+        }
     }
+
+    // Prints found usernames for each site in the SITES array
 
     if username != "" {
         print("Username search requested for: %\n", username);
