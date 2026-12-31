@@ -10,6 +10,8 @@ Email lookup
 
 Roadmap:
 
+Add more tasks for networking to make the tool actually fast (slower then blackbird currently)
+
 Output to JSON
 
 TXT File output
