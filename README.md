@@ -20,4 +20,6 @@ Breach database search????
 
 Other cool shit
 
+* REQUIRES JACKET FOR COMPLIATION *
+* https://github.com/matteopolak/jacket * 
 
