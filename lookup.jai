@@ -1,91 +1,98 @@
-#import "Basic";
-#import "String";
+Http :: #import "Extensions/Http";
+Io :: #import "Extensions/Io";
 
+WORKERS :: 50;
 
-#load "requests.jai";
+Search :: struct(Site: Type) {
+    sites: [] Site;
+    account: string;
+    errorlogging: bool;
+    worker_count: int;
+    group: Io.Wait_Group;
+}
 
+Worker_Args :: struct(Site: Type) {
+    search: *Search(Site);
+    worker_index: int;
+    worker_count: int;
+}
 
-lookup :: struct {
+check_site :: (client: *Http.Client, site: *$Site, account: string, errorlogging: bool) {
+    url := replace(site.uri_check, "{account}", account);
+    defer free(url);
 
-    username :: (username: string, site: string, e_code: int, m_code: int, errorlogging: bool) -> bool {
+    response, error := Http.get(client, url);
+    if error.kind != .NONE {
+        if errorlogging log_error("Request failed for %: %", url, Http.error_text(error));
+        return;
+    }
+    defer Http.close(*response);
 
-        result: bool;
+    text, read_error := Http.read_text(*response);
+    if read_error.kind != .NONE {
+        if errorlogging log_error("Failed to read response for %: %", url, Http.error_text(read_error));
+        return;
+    }
+    defer free(text);
 
-        // Replace the {account} JSON string with the actual account username making the lookup valid
-
-        url := replace(site, "{account}", username);
-        defer free(url);
-
-        Io_Run_Data :: struct {
-            url: string;
-            e_code: int;
-            m_code: int;
-            result: *bool;
-            errorlogging: bool;
-        };
-
-        data := Io_Run_Data.{ url = url, e_code = e_code, m_code = m_code, result = *result, errorlogging = errorlogging };
-
-        Io.io_run((data: *Io_Run_Data) {
-            group: Io.Wait_Group;
-            Io.add(*group);
-
-            job := Fetch_Job.{
-                group = *group,
-                url = data.url,
-                e_code = data.e_code,
-                m_code = data.m_code,
-                result = data.result,
-                errorlogging = data.errorlogging,
-            };
-
-            Io.spawn(fetch, job);
-            Io.wait(*group);
-        }, *data);
-
-        return result;
-
+    e_string_found := true;
+    if site.e_string != "" {
+        e_string_found, _ = contains(text, site.e_string);
     }
 
-    email :: (email: string, site: string, e_code: int, m_code: int, errorlogging: bool) -> bool {
-        result: bool;
-
-        // Replace the {account} JSON string with the actual account email making the lookup valid
-
-        url := replace(site, "{account}", email);
-        defer free(url);
-
-        Io_Run_Data :: struct {
-            url: string;
-            e_code: int;
-            m_code: int;
-            result: *bool;
-            errorlogging: bool;
-        };
-
-        data := Io_Run_Data.{ url = url, e_code = e_code, m_code = m_code, result = *result, errorlogging = errorlogging };
-
-        Io.io_run((data: *Io_Run_Data) {
-            group: Io.Wait_Group;
-            Io.add(*group);
-
-            job := Fetch_Job.{
-                group = *group,
-                url = data.url,
-                e_code = data.e_code,
-                m_code = data.m_code,
-                result = data.result,
-                errorlogging = data.errorlogging,
-            };
-
-            Io.spawn(fetch, job);
-            Io.wait(*group);
-        }, *data);
-
-        return result;
-
-
+    m_string_found := true;
+    if site.m_string != "" {
+        m_string_found, _ = contains(text, site.m_string);
     }
 
+    if response.status == site.e_code && e_string_found {
+        print("Found: % | %\n", site.name, url);
+    } else if response.status == site.m_code && m_string_found {
+        return;
+    } else if errorlogging {
+        log_error("HTTP % response did not match the expected status and response strings for %", response.status, url);
+    }
+}
 
+worker :: (args: Worker_Args($Site)) {
+    search := args.search;
+    client: Http.Client;
+    client.timeout = 10_000;
+
+    site_index := args.worker_index;
+    while site_index < search.sites.count {
+        check_site(*client, *search.sites[site_index], search.account, search.errorlogging);
+        site_index += args.worker_count;
+    }
+
+    Io.done(*search.group);
+}
+
+check_all :: (sites: [] $Site, account: string, errorlogging: bool) {
+    search: Search(Site);
+    search.sites = sites;
+    search.account = account;
+    search.errorlogging = errorlogging;
+
+    worker_count := WORKERS;
+    if worker_count > sites.count worker_count = sites.count;
+    if worker_count == 0 return;
+
+    search.worker_count = worker_count;
+
+    Io.io_run((search: *Search(Site)) {
+        Io.add(*search.group, search.worker_count);
+
+        for worker_index: 0..search.worker_count - 1 {
+            args: Worker_Args(Site);
+            args.search = search;
+            args.worker_index = worker_index;
+            args.worker_count = search.worker_count;
+            Io.spawn((args: Worker_Args(Site)) {
+                worker(args);
+            }, args);
+        }
+
+        Io.wait(*search.group);
+    }, *search);
 }
