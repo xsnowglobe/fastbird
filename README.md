@@ -8,6 +8,10 @@ Username lookup
 
 Email lookup
 
+Untested:
+
+XposedOrNot AI slop api
+
 Roadmap:
 
 Output to JSON
