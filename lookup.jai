@@ -1,5 +1,7 @@
 Http :: #import "Extensions/Http";
 Io :: #import "Extensions/Io";
+#import "Extensions/System";
+#import,dir "api/XposedOrNot";
 
 WORKERS :: 50;
 
@@ -95,4 +97,25 @@ check_all :: (sites: [] $Site, account: string, errorlogging: bool) {
 
         Io.wait(*search.group);
     }, *search);
+}
+
+// Checks an email against the XposedOrNot breach database.
+check_breach :: (email: string) {
+    xon: XposedOrNot;
+    xon.api_key = environment_variable("XON_API_KEY"); // unset: the free API
+
+    result, error := check_email(*xon, email);
+    if error.kind != .NONE {
+        print("XposedOrNot error: %\n", error_text(error));
+        return;
+    }
+    defer free_result(*result);
+
+    if !result.found {
+        print("XposedOrNot: no known breach.\n");
+        return;
+    }
+
+    print("XposedOrNot: found in % breaches:\n", result.breaches.count);
+    for result.breaches print("  %\n", it);
 }

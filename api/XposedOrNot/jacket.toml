@@ -1,0 +1,13 @@
+[project]
+entry = ["module.jai"]
+
+[package]
+name = "XposedOrNot"
+version = "0.1.0"
+platforms = ["macos", "linux", "windows"]
+
+[toolchain]
+version = "0.48.1"
+
+[test]
+paths = ["tests"]

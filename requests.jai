@@ -1,5 +1,3 @@
-#import "POSIX";
-
 Http :: #import "Extensions/Http";
 Io :: #import "Extensions/Io";
 
@@ -20,7 +18,7 @@ http_return :: (job: Fetch_Job) -> int, bool {
     response, error := Http.get(*client, job.url);
     if error.kind != .NONE {
         if job.errorlogging {
-        fprintf(stderr, "Request failed: %\n", Http.error_text(error));
+        log_error("Request failed: %\n", Http.error_text(error));
         }
         return 0, false;
     }
@@ -35,22 +33,23 @@ http_return :: (job: Fetch_Job) -> int, bool {
 
     if status != job.e_code {
         if job.errorlogging {
-        fprintf(stderr, "HTTP % did not match expected e_code % for %\n", status, job.e_code, job.url);
+        log_error("HTTP % did not match expected e_code % for %\n", status, job.e_code, job.url);
         }
         return status, false;
     }
 
     if status != job.m_code {
         if job.errorlogging {
-        fprintf(stderr, "HTTP % did not match expected m_code % for %\n", status, job.m_code, job.url);
+        log_error("HTTP % did not match expected m_code % for %\n", status, job.m_code, job.url);
         }
         return status, false;
     }
 
     text, read_error := Http.read_text(*response);
+
     if read_error.kind != .NONE {
         if job.errorlogging {
-        fprintf(stderr, "Failed to read response: %\n", Http.error_text(read_error));
+        log_error("Failed to read response: %\n", Http.error_text(read_error));
         }
         return status, false;
     }
@@ -68,7 +67,7 @@ fetch :: (job: Fetch_Job) {
 
     if !found && status == job.m_code {
         if job.errorlogging {
-        fprintf(stderr, "Site returned not-found code %: %\n", status, job.url);
+        log_error("Site returned not-found code %: %\n", status, job.url);
         }
     }
 }

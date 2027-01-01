@@ -63,6 +63,7 @@ main :: () {
     if email != "" {
         print("Email search requested for: %\n", email);
         check_all(EMAIL_SITES, email, errorlogging);
+        check_breach(email);
     }
 
     if username != "" {
